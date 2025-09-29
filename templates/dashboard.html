@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portfolio Manager Dashboard</title>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <!-- Chart.js -->
+    <link href="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.css" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+
+    <!-- Custom CSS -->
+    <link href="/static/css/dashboard.css" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation Header -->
+    <nav class="navbar">
+        <div class="container-fluid">
+            <div class="navbar-brand">
+                <i class="fas fa-chart-line"></i>
+                Portfolio Manager
+            </div>
+            <div class="status-badges">
+                <div id="auth-status" class="status-badge disconnected tooltip-wrapper" data-tooltip="Zerodha API Connection Status">
+                    <span class="status-dot loading"></span>
+                    <i class="fas fa-wifi"></i>
+                    <span>Checking...</span>
+                </div>
+                <div id="trading-status" class="status-badge market-closed tooltip-wrapper" data-tooltip="Indian Stock Market Hours">
+                    <span class="status-dot loading"></span>
+                    <i class="fas fa-clock"></i>
+                    <span>Checking...</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Dashboard Container -->
+    <div class="dashboard-container">
+
+        <!-- Re-authentication Banner -->
+        <div id="reauth-banner" class="alert alert-warning d-flex justify-content-between align-items-center" role="alert" style="display: none;">
+            <div>
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                Your Zerodha session expired. Please reconnect to continue.
+                <a href="#" id="reauth-retry" class="ms-2 text-decoration-underline">Retry now</a>
+            </div>
+            <button class="btn btn-sm btn-primary" id="reauth-btn">
+                <i class="fas fa-sign-in-alt"></i>
+                Reconnect Zerodha
+            </button>
+        </div>
+
+        <!-- Portfolio Summary Cards -->
+        <div class="summary-cards fade-in">
+            <div class="summary-card" id="portfolio-value-card">
+                <div class="summary-card-icon">
+                    <i class="fas fa-wallet text-primary"></i>
+                </div>
+                <div class="summary-card-title">Portfolio Value</div>
+                <div class="summary-card-value money-value" id="total-value">₹0.00</div>
+                <div class="summary-card-change" id="value-change">
+                    <span class="percentage-badge positive">
+                        <i class="fas fa-arrow-up"></i>
+                        <span>0.00%</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="summary-card" id="pnl-card">
+                <div class="summary-card-icon">
+                    <i class="fas fa-chart-line text-success"></i>
+                </div>
+                <div class="summary-card-title">Total P&L</div>
+                <div class="summary-card-value money-value" id="total-pnl">₹0.00</div>
+                <div class="summary-card-change" id="pnl-percentage">
+                    <span class="percentage-badge positive">
+                        <i class="fas fa-percentage"></i>
+                        <span>0.00%</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="summary-card" id="day-change-card">
+                <div class="summary-card-icon">
+                    <i class="fas fa-chart-area text-info"></i>
+                </div>
+                <div class="summary-card-title">Today's Change</div>
+                <div class="summary-card-value money-value" id="day-change">₹0.00</div>
+                <div class="summary-card-change" id="day-change-percentage">
+                    <span class="percentage-badge positive">
+                        <i class="fas fa-calendar-day"></i>
+                        <span>0.00%</span>
+                    </span>
+                </div>
+            </div>
+
+            <div class="summary-card" id="holdings-card">
+                <div class="summary-card-icon">
+                    <i class="fas fa-building text-warning"></i>
+                </div>
+                <div class="summary-card-title">Holdings</div>
+                <div class="summary-card-value" id="total-holdings">0</div>
+                <div class="summary-card-change">
+                    <span class="text-success">
+                        <i class="fas fa-arrow-up"></i>
+                        <span id="gainers">0</span>
+                    </span>
+                    <span class="text-danger">
+                        <i class="fas fa-arrow-down"></i>
+                        <span id="losers">0</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Market Indices -->
+        <div class="card fade-in mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-chart-line"></i>
+                    Market Indices
+                </h5>
+                <small class="text-muted" id="indices-last-updated">Updated: --</small>
+            </div>
+            <div class="card-body">
+                <div class="row" id="market-indices-container">
+                    <!-- Market indices will be populated here -->
+                    <div class="col-12 text-center text-muted" id="indices-loading">
+                        <i class="fas fa-spinner fa-spin mb-2"></i>
+                        <p>Loading market data...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Current Holdings Table -->
+        <div class="card fade-in mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-list"></i>
+                    Current Holdings
+                    <small class="text-muted ms-2" style="font-size: 0.75rem; font-weight: normal;">
+                        (Active positions only)
+                    </small>
+                </h5>
+                <button id="manual-poll" class="btn btn-success btn-sm">
+                    <i class="fas fa-sync-alt"></i>
+                    <span class="btn-text">Refresh Data</span>
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-container">
+                    <div class="table-responsive">
+                        <table class="table" id="holdings-table">
+                            <thead>
+                                <tr>
+                                    <th><i class="fas fa-tag"></i> Symbol</th>
+                                    <th><i class="fas fa-cubes"></i> Quantity</th>
+                                    <th><i class="fas fa-rupee-sign"></i> Avg Price</th>
+                                    <th><i class="fas fa-chart-line"></i> LTP</th>
+                                    <th><i class="fas fa-calculator"></i> P&L</th>
+                                    <th><i class="fas fa-calendar-day"></i> Day Change</th>
+                                    <th><i class="fas fa-clock"></i> Updated</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted">
+                                        <div class="py-4">
+                                            <i class="fas fa-spinner fa-spin mb-2"></i>
+                                            <p>Loading holdings data...</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Section -->
+        <div class="charts-section fade-in">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">
+                        <i class="fas fa-chart-line"></i>
+                        Portfolio Performance
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="performance-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">
+                        <i class="fas fa-pie-chart"></i>
+                        Today's Gains vs Losses
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="chart-container">
+                        <canvas id="distribution-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alerts Section -->
+        <div class="alerts-section fade-in">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-bell"></i>
+                        Active Price Alerts
+                    </h5>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-secondary btn-sm" id="check-alerts-now">
+                            <i class="fas fa-rotate"></i>
+                            Check Now
+                        </button>
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#alertModal">
+                            <i class="fas fa-plus"></i>
+                            Add Alert
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="active-alerts">
+                        <div class="text-center text-muted">
+                            <i class="fas fa-bell-slash mb-2"></i>
+                            <p>No active alerts</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title">
+                        <i class="fas fa-history"></i>
+                        Recent Triggered Alerts
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div id="triggered-alerts">
+                        <div class="text-center text-muted">
+                            <i class="fas fa-clock mb-2"></i>
+                            <p>No triggered alerts</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock Analysis Modal -->
+    <div class="modal fade" id="stockAnalysisModal" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-chart-bar"></i>
+                        <span id="analysis-stock-symbol">Stock Analysis</span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h6 class="mb-0">
+                                <i class="fas fa-robot"></i>
+                                Live Analysis Stream
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <div class="progress" aria-label="Progress">
+                                    <div id="analysis-progress-bar" class="progress-bar" role="progressbar" style="width: 0%"></div>
+                                </div>
+                                <div id="analysis-status-text" class="form-text mt-2">Starting analysis...</div>
+                            </div>
+
+                            <!-- Pretty output container (shown when final result arrives) -->
+                            <div id="analysis-pretty" style="display:none;">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div>
+                                        <h5 class="mb-1" id="pretty-title"></h5>
+                                        <div class="text-muted" id="pretty-subtitle"></div>
+                                    </div>
+                                    <span id="recommendation-pill" class="badge recommendation-badge" style="display:none;"></span>
+                                </div>
+
+                                <div class="row g-3 mb-3" id="snapshot-row" style="display:none;">
+                                    <div class="col-md-6">
+                                        <div class="border rounded p-3 h-100">
+                                            <h6 class="mb-2"><i class="fas fa-receipt"></i> Snapshot</h6>
+                                            <ul class="mb-0" id="snapshot-list" style="padding-left: 1rem;"></ul>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="border rounded p-3 h-100">
+                                            <h6 class="mb-2"><i class="fas fa-lightbulb"></i> Recommendation</h6>
+                                            <div id="recommendation-text" class="mb-1"></div>
+                                            <small class="text-muted" id="recommendation-confidence"></small>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="border rounded p-3">
+                                    <h6 class="mb-2"><i class="fas fa-globe"></i> Market Analysis</h6>
+                                    <div id="analysis-markdown"></div>
+                                </div>
+                            </div>
+
+                            <div id="analysis-error" class="alert alert-danger mt-3" role="alert" style="display: none;">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                <span id="error-message">An error occurred during analysis.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i>
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Creation Modal -->
+    <div class="modal fade" id="alertModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <i class="fas fa-bell"></i>
+                        Create Price Alert
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="alert-form">
+                        <div class="mb-3">
+                            <label for="symbol-dropdown" class="form-label">
+                                <i class="fas fa-tag"></i>
+                                Stock Symbol
+                            </label>
+                            <select class="form-control" id="symbol-dropdown" required>
+                                <option value="">Select a stock symbol</option>
+                                <option value="OTHER">📝 Other (Enter manually)</option>
+                            </select>
+                            <div class="form-text">Select from your current holdings or choose "Other"</div>
+                        </div>
+
+                        <div class="mb-3" id="custom-symbol-group" style="display: none;">
+                            <label for="custom-symbol" class="form-label">
+                                <i class="fas fa-edit"></i>
+                                Custom Stock Symbol
+                            </label>
+                            <input type="text" class="form-control" id="custom-symbol" placeholder="e.g., RELIANCE, TCS">
+                            <div class="form-text">Enter the trading symbol manually</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="alert-type" class="form-label">
+                                <i class="fas fa-arrows-v"></i>
+                                Alert Type
+                            </label>
+                            <select class="form-control" id="alert-type" required>
+                                <option value="">Select alert type</option>
+                                <option value="above">Above Target Price</option>
+                                <option value="below">Below Target Price</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="target-price" class="form-label">
+                                <i class="fas fa-rupee-sign"></i>
+                                Target Price
+                            </label>
+                            <input type="number" step="0.01" class="form-control" id="target-price" placeholder="0.00" required>
+                            <div class="form-text">Price at which you want to be alerted</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="message" class="form-label">
+                                <i class="fas fa-comment"></i>
+                                Custom Message (Optional)
+                            </label>
+                            <input type="text" class="form-control" id="message" placeholder="Custom alert message">
+                            <div class="form-text">Optional custom message for this alert</div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i>
+                        Cancel
+                    </button>
+                    <button type="button" class="btn btn-primary" id="create-alert">
+                        <i class="fas fa-bell"></i>
+                        Create Alert
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Toast -->
+    <div class="toast-container position-fixed top-0 end-0 p-3">
+        <div id="successToast" class="toast" role="alert">
+            <div class="toast-header">
+                <i class="fas fa-check-circle text-success me-2"></i>
+                <strong class="me-auto">Success</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body">
+                Operation completed successfully!
+            </div>
+        </div>
+    </div>
+
+    <!-- Error Toast -->
+    <div class="toast-container position-fixed top-0 end-0 p-3">
+        <div id="errorToast" class="toast" role="alert">
+            <div class="toast-header">
+                <i class="fas fa-exclamation-circle text-danger me-2"></i>
+                <strong class="me-auto">Error</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+            </div>
+            <div class="toast-body">
+                An error occurred. Please try again.
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <script src="/static/js/dashboard.js"></script>
+</body>
+</html>
